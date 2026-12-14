@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CityPulse.Contracts/CityPulse.Contracts.csproj" />
+    <Project Path="src/CityPulse.Core/CityPulse.Core.csproj" />
+    <Project Path="src/CityPulse.Web/CityPulse.Web.csproj" />
+    <Project Path="src/CityPulse.Processing/CityPulse.Processing.csproj" />
+    <Project Path="src/CityPulse.Simulator/CityPulse.Simulator.csproj" />
+  </Folder>
+</Solution>

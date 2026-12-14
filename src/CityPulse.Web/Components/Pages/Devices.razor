@@ -1,0 +1,71 @@
+@page "/devices"
+@inject IDeviceControl Control
+<PageTitle>Devices · CityPulse</PageTitle>
+
+<h1>Devices</h1>
+<p class="muted">Change how often a sensor reports (a device twin <em>desired</em> property), or ping it (a direct method).
+The IoT Hub free tier allows <b>@CityMap.DailyMessageBudget.ToString("N0")</b> messages a day, so watch the budget.</p>
+
+@{ var perDay = settings.Values.Sum(s => 86_400 / s.IntervalSeconds); var pct = Math.Min(100, perDay * 100 / CityMap.DailyMessageBudget); }
+<div class="budget @(perDay > CityMap.DailyMessageBudget ? "over" : "")">
+    <div class="bar" style="width:@(pct)%"></div>
+    <span>@perDay.ToString("N0") messages/day of @CityMap.DailyMessageBudget.ToString("N0")</span>
+</div>
+
+@if (message is not null) { <p class="note">@message</p> }
+
+<table class="grid">
+    <tr><th>Sensor</th><th>Kind</th><th>Every</th><th>Per day</th><th></th></tr>
+    @foreach (var d in CityMap.Devices)
+    {
+        var s = settings.GetValueOrDefault(d.DeviceId, new DeviceSettings(Intervals.Default));
+        <tr>
+            <td><a href="/sensor/@d.DeviceId">@d.Name</a></td>
+            <td>@d.Kind</td>
+            <td>
+                <form method="post" @formname="@("i-" + d.DeviceId)" @onsubmit="() => SetInterval(d.DeviceId)" class="inline">
+                    <AntiforgeryToken />
+                    <select name="Seconds" onchange="this.form.requestSubmit()">
+                        @foreach (var c in Intervals.Choices)
+                        {
+                            <option value="@c" selected="@(c == s.IntervalSeconds)">@Label(c)</option>
+                        }
+                    </select>
+                </form>
+            </td>
+            <td>@((86_400 / s.IntervalSeconds).ToString("N0"))</td>
+            <td>
+                <form method="post" @formname="@("p-" + d.DeviceId)" @onsubmit="() => Ping(d.DeviceId)" class="inline">
+                    <AntiforgeryToken />
+                    <button type="submit">Ping</button>
+                </form>
+            </td>
+        </tr>
+    }
+</table>
+
+@code {
+    [SupplyParameterFromForm] public int Seconds { get; set; }
+
+    Dictionary<string, DeviceSettings> settings = new();
+    string? message;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    async Task LoadAsync()
+    {
+        foreach (var d in CityMap.Devices) settings[d.DeviceId] = await Control.GetAsync(d.DeviceId);
+    }
+
+    async Task SetInterval(string id)
+    {
+        if (!Intervals.Choices.Contains(Seconds)) return;
+        await Control.SetIntervalAsync(id, Seconds);
+        settings[id] = new DeviceSettings(Seconds);
+        message = $"{CityMap.Find(id)!.Name}: asked to report every {Label(Seconds)}. The device applies it the next time it's online.";
+    }
+
+    async Task Ping(string id) => message = $"{CityMap.Find(id)!.Name}: {await Control.PingAsync(id)}";
+
+    static string Label(int s) => s < 60 ? $"{s} s" : $"{s / 60} min";
+}

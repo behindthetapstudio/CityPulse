@@ -1,0 +1,13 @@
+{
+  "version": "2.0",
+  "logging": {
+    "applicationInsights": { "samplingSettings": { "isEnabled": true, "excludedTypes": "Request" } }
+  },
+  "extensions": {
+    "eventHubs": {
+      "maxEventBatchSize": 100,
+      "batchCheckpointFrequency": 1,
+      "initialOffsetOptions": { "type": "fromEnqueuedTime", "enqueuedTimeUtc": "2026-01-01T00:00:00Z" }
+    }
+  }
+}

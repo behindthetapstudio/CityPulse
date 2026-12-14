@@ -1,0 +1,54 @@
+@page "/"
+@inject IStateStore States
+<PageTitle>Live map · CityPulse</PageTitle>
+
+@* Episode 7-8: the page renders once on the server; from then on SignalR keeps it live. *@
+<div class="tiles">
+    <div class="tile"><b id="count-ok">@Count(AlertLevel.Ok)</b><span>normal</span></div>
+    <div class="tile warn"><b id="count-warning">@Count(AlertLevel.Warning)</b><span>warning</span></div>
+    <div class="tile crit"><b id="count-critical">@Count(AlertLevel.Critical)</b><span>critical</span></div>
+    <div class="tile"><b id="live-dot" class="live">●</b><span id="live-text">connecting…</span></div>
+</div>
+
+<div class="dash">
+    <div id="map" class="map"></div>
+    <aside class="side">
+        <h3>Sensors</h3>
+        <table class="devices" id="devices">
+            @foreach (var s in states)
+            {
+                <tr id="row-@s.DeviceId" class="lvl-@s.Level.ToString().ToLowerInvariant()">
+                    <td><span class="dot"></span><a href="/sensor/@s.DeviceId">@s.Name</a><small>@s.Kind</small></td>
+                    <td class="num"><b>@s.Value.ToString("0.#", CultureInfo.InvariantCulture)</b><small>@Units.For(s.Kind)</small></td>
+                </tr>
+            }
+        </table>
+        @if (states.Count == 0)
+        {
+            <p class="muted" id="empty">No readings yet. Start the simulator: <code>dotnet run --project src/CityPulse.Simulator</code></p>
+        }
+        <h3>Alerts</h3>
+        <ul class="alerts" id="alerts">
+            @foreach (var a in alerts)
+            {
+                <li class="lvl-@a.Level.ToString().ToLowerInvariant()"><time data-at="@a.At.ToString("o")">@a.At.ToString("HH:mm")</time>@a.Message</li>
+            }
+        </ul>
+    </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+<script src="js/citypulse.js"></script>
+
+@code {
+    IReadOnlyList<DeviceState> states = [];
+    IReadOnlyList<CityAlert> alerts = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        states = await States.GetAllAsync();
+        alerts = await States.RecentAlertsAsync(12);
+    }
+
+    int Count(AlertLevel l) => states.Count(s => s.Level == l);
+}

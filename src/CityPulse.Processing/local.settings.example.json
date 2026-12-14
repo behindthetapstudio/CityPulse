@@ -1,0 +1,13 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
+    "IoTHubEvents": "<Event Hub-compatible connection string of your IoT Hub's built-in endpoint>",
+    "IoTHubEventHubName": "<Event Hub-compatible name>",
+    "Cosmos__Endpoint": "",
+    "Kusto__ClusterUri": "",
+    "SignalR__Endpoint": "",
+    "Alerts__TopicEndpoint": ""
+  }
+}

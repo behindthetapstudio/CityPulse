@@ -1,0 +1,82 @@
+@page "/sensor/{DeviceId}"
+@inject IStateStore States
+@inject IHistoryStore History
+<PageTitle>@(device?.Name ?? "Sensor") · CityPulse</PageTitle>
+
+@if (device is null)
+{
+    <h1>Unknown sensor</h1>
+}
+else
+{
+    <p><a href="/">← Live map</a></p>
+    <h1>@device.Name <small>@device.Kind · @Units.For(device.Kind)</small></h1>
+
+    <div class="tiles">
+        <div class="tile"><b>@(state?.Value.ToString("0.#", CultureInfo.InvariantCulture) ?? "–")</b><span>now</span></div>
+        <div class="tile"><b>@(state?.Average5m.ToString("0.#", CultureInfo.InvariantCulture) ?? "–")</b><span>5-min average</span></div>
+        <div class="tile"><b>@points.Count(p => p.Anomaly)</b><span>anomalies</span></div>
+        <div class="tile"><b>@Hours h</b><span>
+            @foreach (var h in new[] { 1, 6, 24, 72 }) { <a class="@(h == Hours ? "on" : "")" href="/sensor/@DeviceId?hours=@h">@h h</a> }
+        </span></div>
+    </div>
+
+    @* Episode 10: the chart is plain SVG drawn on the server. No chart library needed. *@
+    <div class="chart">
+        @if (points.Count < 2)
+        {
+            <p class="muted">Not enough history yet. Readings arrive every couple of minutes.</p>
+        }
+        else
+        {
+            <svg viewBox="0 0 @W @H" role="img" aria-label="History chart">
+                <line x1="40" y1="@Y(t.Warning)" x2="@(W - 10)" y2="@Y(t.Warning)" class="limit warn" />
+                <text x="44" y="@(Y(t.Warning) - 4)" class="limit-label">warning @t.Warning</text>
+                <line x1="40" y1="@Y(t.Critical)" x2="@(W - 10)" y2="@Y(t.Critical)" class="limit crit" />
+                <text x="44" y="@(Y(t.Critical) - 4)" class="limit-label">critical @t.Critical</text>
+                <polyline points="@Line()" class="series" />
+                @foreach (var p in points.Where(p => p.Anomaly))
+                {
+                    <circle cx="@X(p.At)" cy="@Y(p.Value)" r="6" class="anomaly"><title>@p.At.ToLocalTime().ToString("HH:mm") · @p.Value</title></circle>
+                }
+                <text x="40" y="@(H - 6)" class="axis">@points[0].At.ToLocalTime().ToString("dd MMM HH:mm")</text>
+                <text x="@(W - 10)" y="@(H - 6)" class="axis" text-anchor="end">now</text>
+                <text x="6" y="24" class="axis">@max.ToString("0")</text>
+                <text x="6" y="@(H - 24)" class="axis">0</text>
+            </svg>
+            <p class="muted">Red dots: readings the anomaly detector thinks are unusual for this sensor (series_decompose_anomalies in Azure Data Explorer; a 3-sigma check on the laptop).</p>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string DeviceId { get; set; } = "";
+    [SupplyParameterFromQuery] public int? hours { get; set; }
+    int Hours => Math.Clamp(hours ?? 6, 1, 72);
+
+    DeviceInfo? device;
+    DeviceState? state;
+    IReadOnlyList<HistoryPoint> points = [];
+    Rules.Thresholds t = new(0, 0);
+    double max = 1;
+    const int W = 900, H = 320;
+
+    protected override async Task OnInitializedAsync()
+    {
+        device = CityMap.Find(DeviceId);
+        if (device is null) return;
+        t = Rules.For(device.Kind);
+        state = await States.GetAsync(DeviceId);
+        points = await History.QueryAsync(DeviceId, Hours);
+        max = Math.Max(t.Critical * 1.15, points.Count == 0 ? 1 : points.Max(p => p.Value) * 1.1);
+    }
+
+    double X(DateTimeOffset at)
+    {
+        var from = points[0].At; var to = points[^1].At;
+        var span = Math.Max(1, (to - from).TotalSeconds);
+        return Math.Round(40 + (at - from).TotalSeconds / span * (W - 50), 1);
+    }
+    double Y(double v) => Math.Round(H - 24 - v / max * (H - 44), 1);
+    string Line() => string.Join(" ", points.Select(p => $"{X(p.At).ToString(CultureInfo.InvariantCulture)},{Y(p.Value).ToString(CultureInfo.InvariantCulture)}"));
+}

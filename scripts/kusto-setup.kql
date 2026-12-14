@@ -1,0 +1,22 @@
+// Episode 9: run this once in your free Azure Data Explorer cluster (https://dataexplorer.azure.com).
+// First create a database named CityPulse from the cluster page, then paste these commands.
+
+// 1. The table. Same columns, same order as the CSV our pipeline sends.
+.create table Readings (DeviceId: string, Kind: string, Value: real, Timestamp: datetime)
+
+// 2. Streaming ingestion: rows become queryable within seconds instead of minutes.
+.alter table Readings policy streamingingestion enable
+
+// 3. Keep 90 days of history, then drop it automatically.
+.alter-merge table Readings policy retention softdelete = 90d
+
+// 4. Let our managed identity write and read. Replace the two values with the
+//    outputs "identityClientId" and "tenantId" from the Bicep deployment.
+.add database CityPulse ingestors ('aadapp=<identityClientId>;<tenantId>') 'CityPulse pipeline'
+.add database CityPulse viewers   ('aadapp=<identityClientId>;<tenantId>') 'CityPulse dashboard'
+
+// Episode 10: try it.
+Readings
+| where Timestamp > ago(6h)
+| summarize avg(Value) by DeviceId, bin(Timestamp, 15m)
+| render timechart
