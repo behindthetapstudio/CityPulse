@@ -35,6 +35,15 @@ public interface IAlertPublisher
     Task PublishAsync(CityAlert alert, CancellationToken ct = default);
 }
 
+/// In Azure without the optional Data Explorer cluster (Episode 9) there is no shared place for history:
+/// a SQLite file would live inside one Function instance, in a read-only folder. So we keep none, on purpose.
+public sealed class NoHistory : IHistoryStore
+{
+    public Task AppendAsync(IReadOnlyList<SensorReading> readings, CancellationToken ct = default) => Task.CompletedTask;
+    public Task<IReadOnlyList<HistoryPoint>> QueryAsync(string deviceId, int hours, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<HistoryPoint>>([]);
+}
+
 public sealed class NoRealtime : IRealtime
 {
     public Task StateChangedAsync(IReadOnlyList<DeviceState> states, CancellationToken ct = default) => Task.CompletedTask;

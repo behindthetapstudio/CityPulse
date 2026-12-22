@@ -9,7 +9,7 @@ namespace CityPulse.Core;
 
 // One place decides laptop vs Azure. A setting present = use the Azure service.
 //   Cosmos:Endpoint      → device state in Cosmos DB        (else SQLite)
-//   Kusto:ClusterUri     → history in Azure Data Explorer   (else SQLite)
+//   Kusto:ClusterUri     → history in Azure Data Explorer   (else SQLite on the laptop, none in Azure)
 //   Alerts:TopicEndpoint → alerts to Event Grid             (else just logged)
 //   SignalR:Endpoint     → pushes through Azure SignalR Service (Functions host only)
 public static class CoreSetup
@@ -36,6 +36,8 @@ public static class CoreSetup
         var kusto = config["Kusto:ClusterUri"];
         if (!string.IsNullOrEmpty(kusto))
             services.AddSingleton<IHistoryStore>(_ => new KustoHistory(kusto, config["Kusto:Database"] ?? "CityPulse", credential));
+        else if (!string.IsNullOrEmpty(cosmos))
+            services.AddSingleton<IHistoryStore, NoHistory>();   // Azure without Data Explorer: no shared history store
         else
         {
             services.AddDbContext<HistoryDb>(o => o.UseSqlite($"Data Source={sqlitePath}"));

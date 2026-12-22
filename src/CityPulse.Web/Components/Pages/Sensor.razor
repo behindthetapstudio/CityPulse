@@ -25,7 +25,7 @@ else
     <div class="chart">
         @if (points.Count < 2)
         {
-            <p class="muted">Not enough history yet. Readings arrive every couple of minutes.</p>
+            <p class="muted">@(HistoryOff ? "History needs the free Azure Data Explorer cluster (Episode 9). Without it, this Azure deployment keeps live state only." : "Not enough history yet. Readings arrive every couple of minutes.")</p>
         }
         else
         {
@@ -53,6 +53,7 @@ else
     [Parameter] public string DeviceId { get; set; } = "";
     [SupplyParameterFromQuery] public int? hours { get; set; }
     int Hours => Math.Clamp(hours ?? 6, 1, 72);
+    bool HistoryOff => History is NoHistory;
 
     DeviceInfo? device;
     DeviceState? state;
