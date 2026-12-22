@@ -1,4 +1,6 @@
+using Azure.Core.Serialization;
 using Azure.Messaging.EventGrid;
+using System.Text.Json;
 using CityPulse.Contracts;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Azure.SignalR;
@@ -14,7 +16,13 @@ public sealed class SignalRServiceRealtime(Uri endpoint, Azure.Core.TokenCredent
     readonly Lazy<Task<ServiceHubContext>> hub = new(async () =>
     {
         var manager = new ServiceManagerBuilder()
-            .WithOptions(o => o.ServiceEndpoints = [new ServiceEndpoint(endpoint, credential)])
+            .WithOptions(o =>
+            {
+                o.ServiceEndpoints = [new ServiceEndpoint(endpoint, credential)];
+                // Same JSON as ASP.NET Core SignalR on the laptop: camelCase, string enums from the [JsonConverter] attributes.
+                // The SDK's default (Newtonsoft, PascalCase, numeric enums) reached the browser, which ignored it.
+                o.UseJsonObjectSerializer(new JsonObjectSerializer(new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+            })
             .WithLoggerFactory(logs)
             .BuildServiceManager();
         return await manager.CreateHubContextAsync(LiveHub.Name, default);
