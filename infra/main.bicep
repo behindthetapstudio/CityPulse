@@ -237,7 +237,7 @@ resource functions 'Microsoft.Web/sites@2024-04-01' = {
       ]
     }
   }
-  dependsOn: [ storageRole, vaultRole, cosmosRole, signalrRole, topicRole, deployments, iotSecret ]
+  dependsOn: [ storageRole, vaultRole, cosmosRole, signalrRole, signalrRestRole, topicRole, deployments, iotSecret ]
 }
 
 // ───────────────────────────── Container Apps: dashboard + simulator (Episodes 2, 14) ─────────────────────────────
@@ -342,6 +342,14 @@ resource signalrRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   scope: signalr
   name: guid(signalr.id, id.id, 'app-server')
   properties: { principalId: principal, principalType: 'ServicePrincipal', roleDefinitionId: roleId('420fcaa2-552c-430f-98ca-3264be4806c7') }   // SignalR App Server
+}
+
+// App Server covers the web app's server connection. The Functions push through the REST API,
+// which needs its own role (found on the real Azure run: 403 on send/action without it).
+resource signalrRestRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: signalr
+  name: guid(signalr.id, id.id, 'rest-api-owner')
+  properties: { principalId: principal, principalType: 'ServicePrincipal', roleDefinitionId: roleId('fd53cd77-2268-407a-8f46-7e7863d0f521') }   // SignalR REST API Owner
 }
 
 resource mapsRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
